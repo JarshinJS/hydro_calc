@@ -1,0 +1,524 @@
+{% extends "web/base.html" %}
+{% block title %}Analysis Results — HydroCalc{% endblock %}
+
+{% block extra_head %}
+<style>
+/* Results page extras */
+.results-header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 1rem;
+    margin-bottom: 2rem; padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+}
+.results-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem; font-weight: 700; letter-spacing: .04em;
+    background: var(--grad-accent);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.results-meta {
+    display: flex; gap: 1.5rem; flex-wrap: wrap;
+}
+.meta-item { font-size: .72rem; color: var(--txt-muted); }
+.meta-item strong { color: var(--txt-secondary); font-family: 'JetBrains Mono', monospace; }
+
+/* Stability badge */
+.stability-badge {
+    display: inline-flex; align-items: center; gap: .45rem;
+    font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: .35rem .9rem; border-radius: 100px;
+}
+.badge-stable   { background: rgba(52,211,153,0.1); color: var(--green); border: 1px solid rgba(52,211,153,0.25); }
+.badge-unstable { background: rgba(251,113,133,0.1); color: var(--rose);  border: 1px solid rgba(251,113,133,0.25); }
+
+/* KV table with colored values */
+.kv-table { width: 100%; border-collapse: collapse; }
+.kv-table tr td { padding: .55rem .75rem; font-size: .84rem; }
+.kv-table tr td:first-child { color: var(--txt-secondary); font-size:.8rem; }
+.kv-table tr td:last-child  { text-align: right; }
+.kv-table tr { border-bottom: 1px solid rgba(255,255,255,0.04); }
+.kv-table tr:last-child { border-bottom: none; }
+.kv-table tr:hover td { background: rgba(56,189,248,0.025); }
+
+/* GZ highlight bar */
+.gz-highlights {
+    display: flex; gap: 1.5rem; flex-wrap: wrap;
+    padding: 1rem 0 0; margin-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+.gz-hl { text-align: center; }
+.gz-hl-label { font-size: .62rem; text-transform: uppercase; letter-spacing: .07em; color: var(--txt-muted); margin-bottom: .35rem; }
+.gz-hl-value { font-family: 'JetBrains Mono', monospace; font-size: 1.2rem; font-weight: 600; color: var(--sky); }
+.gz-hl-unit  { font-size: .65rem; color: var(--txt-muted); margin-top: .15rem; }
+
+/* Coefficient pill */
+.coeff-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: .85rem;
+}
+.coeff-item {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    padding: .8rem 1rem;
+    display: flex; align-items: center; justify-content: space-between;
+}
+.coeff-name { font-size: .78rem; color: var(--txt-secondary); }
+.coeff-val  { font-family: 'JetBrains Mono', monospace; font-size: .95rem; font-weight: 600; color: var(--amber); }
+
+/* IMO criteria strip */
+.imo-strip {
+    display: flex; flex-wrap: wrap; gap: .75rem;
+    padding: 1rem; background: rgba(0,0,0,0.2);
+    border-radius: var(--radius-sm); border: 1px solid var(--border);
+    margin-top: 1rem;
+}
+.imo-item {
+    font-size: .72rem; display: flex; align-items: center; gap: .4rem;
+    color: var(--txt-muted);
+}
+.imo-ok   { color: var(--green); }
+.imo-fail { color: var(--rose); }
+
+/* Download buttons */
+.dl-bar {
+    display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.75rem;
+}
+
+/* CSV download button */
+.btn-download {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .5rem 1.2rem;
+    background: rgba(52,211,153,0.08);
+    border: 1px solid rgba(52,211,153,0.25);
+    border-radius: 100px;
+    color: var(--green);
+    font-family: inherit; font-size: .78rem; font-weight: 600;
+    letter-spacing: .03em;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all .25s ease;
+    white-space: nowrap;
+}
+.btn-download:hover {
+    background: rgba(52,211,153,0.15);
+    border-color: rgba(52,211,153,0.45);
+    box-shadow: 0 0 18px rgba(52,211,153,0.15);
+    transform: translateY(-1px);
+}
+.btn-download:active {
+    transform: translateY(0);
+}
+.btn-download svg {
+    width: 14px; height: 14px;
+    fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fade-up">
+
+<!-- ── Page Header ─────────────────────────────────────── -->
+<div class="results-header">
+    <div>
+        <div class="results-title">Analysis Results</div>
+        <div class="results-meta" style="margin-top:.4rem;">
+            <span class="meta-item">Draft <strong>{{ results.hydrostatics.draft_m|floatformat:2 }} m</strong></span>
+            <span class="meta-item">KG <strong>{{ results.stability.kg_m|floatformat:2 }} m</strong></span>
+            <span class="meta-item">LBP <strong>{{ results.hydrostatics.lbp_m|floatformat:1 }} m</strong></span>
+            <span class="meta-item">Beam <strong>{{ results.hydrostatics.beam_m|floatformat:1 }} m</strong></span>
+        </div>
+    </div>
+    <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+        {% if results.stability.gm_m >= 0 %}
+            <span class="stability-badge badge-stable">✓ Vessel Stable</span>
+        {% else %}
+            <span class="stability-badge badge-unstable">✗ Unstable Upright</span>
+        {% endif %}
+        <button id="btn-csv-download" class="btn-download" title="Download computed hydrostatic values as CSV">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download CSV
+        </button>
+        <a href="{% url 'web:upload' %}" class="btn btn-ghost btn-sm">← New Analysis</a>
+    </div>
+</div>
+
+<!-- ── Warnings ──────────────────────────────────────────── -->
+{% if results.validation.warnings %}
+    <div class="fade-up fade-up-1">
+    {% for warning in results.validation.warnings %}
+        <div class="alert alert-warning"><span>⚠</span><span>{{ warning }}</span></div>
+    {% endfor %}
+    </div>
+{% endif %}
+
+<!-- ── KEY STATS BAR ─────────────────────────────────────── -->
+<div class="stat-grid fade-up fade-up-1">
+    <div class="stat-card" style="--accent-line:var(--sky);">
+        <div class="stat-label">Displacement</div>
+        <div class="stat-value">{{ results.hydrostatics.displacement_tonnes|floatformat:0 }}</div>
+        <div class="stat-unit">tonnes</div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--cyan);">
+        <div class="stat-label">Volume ∇</div>
+        <div class="stat-value">{{ results.hydrostatics.volume_m3|floatformat:0 }}</div>
+        <div class="stat-unit">m³</div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--green);">
+        <div class="stat-label">GM (transverse)</div>
+        <div class="stat-value" {% if results.stability.gm_m < 0 %}style="color:var(--rose)"{% endif %}>
+            {{ results.stability.gm_m|floatformat:3 }}
+        </div>
+        <div class="stat-unit">metres</div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--indigo);">
+        <div class="stat-label">KB</div>
+        <div class="stat-value">{{ results.centers.kb_m|floatformat:3 }}</div>
+        <div class="stat-unit">m above keel</div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--violet);">
+        <div class="stat-label">BM</div>
+        <div class="stat-value">{{ results.stability.bm_m|floatformat:3 }}</div>
+        <div class="stat-unit">metres</div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--amber);">
+        <div class="stat-label">Waterplane Area</div>
+        <div class="stat-value">{{ results.hydrostatics.waterplane_area_m2|floatformat:0 }}</div>
+        <div class="stat-unit">m²</div>
+    </div>
+</div>
+
+<!-- ── MAIN DATA PANELS ─────────────────────────────────── -->
+<div class="g2 fade-up fade-up-2">
+
+    <!-- Hydrostatics -->
+    <div class="card">
+        <div class="panel-header">
+            <div class="panel-icon" style="background:rgba(56,189,248,0.1);color:var(--sky);">📐</div>
+            <span class="panel-title">Hydrostatic Properties</span>
+        </div>
+        <table class="kv-table">
+            <tr><td>Draft</td>                <td class="mono">{{ results.hydrostatics.draft_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>Volume of Displacement</td><td class="mono">{{ results.hydrostatics.volume_m3|floatformat:2 }} <span style="color:var(--txt-muted);font-size:.75em">m³</span></td></tr>
+            <tr><td>Mass Displacement</td>     <td class="mono">{{ results.hydrostatics.displacement_tonnes|floatformat:2 }} <span style="color:var(--txt-muted);font-size:.75em">t</span></td></tr>
+            <tr><td>Waterplane Area</td>       <td class="mono">{{ results.hydrostatics.waterplane_area_m2|floatformat:2 }} <span style="color:var(--txt-muted);font-size:.75em">m²</span></td></tr>
+            <tr><td>LBP</td>                   <td class="mono">{{ results.hydrostatics.lbp_m|floatformat:2 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>Moulded Beam</td>          <td class="mono">{{ results.hydrostatics.beam_m|floatformat:2 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>TPC</td>                   <td class="mono">{{ results.hydrostatics.tpc|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">t/cm</span></td></tr>
+            <tr><td>MCT</td>                   <td class="mono">{{ results.hydrostatics.mct|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">t·m/cm</span></td></tr>
+        </table>
+
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);">
+            <div class="section-label" style="margin-bottom:.85rem;">Centres of Buoyancy</div>
+            <table class="kv-table">
+                <tr><td>LCB (from AP)</td><td class="mono mono-green">{{ results.centers.lcb_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+                <tr><td>LCF (from AP)</td><td class="mono mono-green">{{ results.centers.lcf_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+                <tr><td>KB</td>           <td class="mono mono-green">{{ results.centers.kb_m|floatformat:4 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            </table>
+        </div>
+    </div>
+
+    <!-- Stability + Coefficients -->
+    <div class="card">
+        <div class="panel-header">
+            <div class="panel-icon" style="background:rgba(167,139,250,0.1);color:var(--violet);">⚖️</div>
+            <span class="panel-title">Stability Parameters</span>
+        </div>
+        <table class="kv-table">
+            <tr><td>KG (input)</td>                   <td class="mono">{{ results.stability.kg_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>KB</td>                           <td class="mono">{{ results.centers.kb_m|floatformat:4 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>BM (transverse)</td>              <td class="mono">{{ results.stability.bm_m|floatformat:4 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>BM<sub>L</sub> (longitudinal)</td><td class="mono">{{ results.stability.bml_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr><td>KM</td>                           <td class="mono">{{ results.stability.km_m|floatformat:4 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+            <tr>
+                <td><strong>GM (transverse)</strong></td>
+                <td class="mono {% if results.stability.gm_m >= 0 %}mono-green{% else %}mono-rose{% endif %}" style="font-size:1rem;">
+                    {{ results.stability.gm_m|floatformat:4 }} <span style="color:var(--txt-muted);font-size:.75em">m</span>
+                </td>
+            </tr>
+            <tr><td>GM<sub>L</sub> (longitudinal)</td><td class="mono">{{ results.stability.gml_m|floatformat:3 }} <span style="color:var(--txt-muted);font-size:.75em">m</span></td></tr>
+        </table>
+
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);">
+            <div class="section-label" style="margin-bottom:.85rem;">Form Coefficients</div>
+            <div class="coeff-grid">
+                <div class="coeff-item">
+                    <span class="coeff-name">Block C<sub>b</sub></span>
+                    <span class="coeff-val">{{ results.hydrostatics.cb|floatformat:4 }}</span>
+                </div>
+                <div class="coeff-item">
+                    <span class="coeff-name">Waterplane C<sub>wp</sub></span>
+                    <span class="coeff-val">{{ results.hydrostatics.cwp|floatformat:4 }}</span>
+                </div>
+                <div class="coeff-item">
+                    <span class="coeff-name">Midship C<sub>m</sub></span>
+                    <span class="coeff-val">{{ results.hydrostatics.cm|floatformat:4 }}</span>
+                </div>
+                <div class="coeff-item">
+                    <span class="coeff-name">Prismatic C<sub>p</sub></span>
+                    <span class="coeff-val">{{ results.hydrostatics.cp|floatformat:4 }}</span>
+                </div>
+            </div>
+        </div>
+
+        {% if results.gz_curve.max_gz_m %}
+        <div class="gz-highlights">
+            <div class="gz-hl">
+                <div class="gz-hl-label">Max GZ</div>
+                <div class="gz-hl-value">{{ results.gz_curve.max_gz_m|floatformat:3 }}</div>
+                <div class="gz-hl-unit">m @ {{ results.gz_curve.max_gz_angle_deg|floatformat:1 }}°</div>
+            </div>
+            {% if results.gz_curve.vanishing_angle_deg %}
+            <div class="gz-hl">
+                <div class="gz-hl-label">Vanishing Angle</div>
+                <div class="gz-hl-value">{{ results.gz_curve.vanishing_angle_deg|floatformat:1 }}</div>
+                <div class="gz-hl-unit">degrees</div>
+            </div>
+            {% endif %}
+            <div class="gz-hl">
+                <div class="gz-hl-label">Initial GM</div>
+                <div class="gz-hl-value" {% if results.stability.gm_m < 0 %}style="color:var(--rose)"{% endif %}>
+                    {{ results.stability.gm_m|floatformat:3 }}
+                </div>
+                <div class="gz-hl-unit">metres</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ── PLOTS — TABBED ─────────────────────────────────── -->
+<div class="card fade-up fade-up-3" data-tabs>
+    <div class="panel-header">
+        <div class="panel-icon" style="background:rgba(99,102,241,0.1);color:var(--indigo);">📈</div>
+        <span class="panel-title">Stability Curves &amp; Geometry</span>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-gz">GZ Righting Lever</button>
+        <button class="tab-btn" data-tab="tab-kn">KN Cross-Curves</button>
+        <button class="tab-btn" data-tab="tab-sa">Sectional Area</button>
+    </div>
+
+    <div id="tab-gz" class="tab-panel active">
+        <div class="plot-frame">
+            <img src="data:image/png;base64,{{ gz_plot }}" alt="GZ righting lever curve" id="img-gz">
+        </div>
+    </div>
+    <div id="tab-kn" class="tab-panel">
+        <div class="plot-frame">
+            <img src="data:image/png;base64,{{ kn_plot }}" alt="KN cross-curve" id="img-kn">
+        </div>
+    </div>
+    <div id="tab-sa" class="tab-panel">
+        <div class="plot-frame">
+            <img src="data:image/png;base64,{{ sa_plot }}" alt="Sectional area curve" id="img-sa">
+        </div>
+    </div>
+</div>
+
+<!-- ── GZ DATA TABLE ─────────────────────────────────── -->
+<div class="card fade-up fade-up-4" data-tabs>
+    <div class="panel-header">
+        <div class="panel-icon" style="background:rgba(34,211,238,0.08);color:var(--cyan);">🔢</div>
+        <span class="panel-title">Numerical Data Tables</span>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tbl-gz">GZ Curve</button>
+        <button class="tab-btn" data-tab="tbl-kn">KN Curve</button>
+    </div>
+
+    <div id="tbl-gz" class="tab-panel active">
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Heel θ (°)</th>
+                        <th>KN (m)</th>
+                        <th>GZ (m)</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for angle in results.gz_curve.heel_angles_deg %}
+                    <tr>
+                        <td class="mono">{{ angle|floatformat:1 }}</td>
+                        <td class="mono" style="color:var(--indigo);">
+                            {{ results.gz_curve.kn_m|slice:forloop.counter0|last|floatformat:4 }}
+                        </td>
+                        <td class="mono {% if results.gz_curve.gz_m|slice:forloop.counter0|last >= 0 %}mono-green{% else %}mono-rose{% endif %}">
+                            {{ results.gz_curve.gz_m|slice:forloop.counter0|last|floatformat:4 }}
+                        </td>
+                        <td style="font-size:.72rem;">
+                            {% if results.gz_curve.gz_m|slice:forloop.counter0|last >= 0 %}
+                                <span style="color:var(--green);">● Positive</span>
+                            {% else %}
+                                <span style="color:var(--rose);">● Negative</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="tbl-kn" class="tab-panel">
+        <div style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Heel θ (°)</th>
+                        <th>KN (m)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for angle in results.kn_curve.heel_angles_deg %}
+                    <tr>
+                        <td class="mono">{{ angle|floatformat:1 }}</td>
+                        <td class="mono" style="color:var(--indigo);">
+                            {{ results.kn_curve.kn_m|slice:forloop.counter0|last|floatformat:4 }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</div><!-- /fade-up -->
+
+<script>
+(function() {
+    // Parse the results JSON embedded in the page
+    const results = {{ results_json|safe }};
+
+    document.getElementById('btn-csv-download').addEventListener('click', function() {
+        const rows = [];
+
+        // Helper: add a section header
+        function addSection(title) {
+            rows.push([]);
+            rows.push(['=== ' + title + ' ===']);
+        }
+
+        // Helper: add a row
+        function addRow(param, value, unit) {
+            const v = (value !== null && value !== undefined) ? value : 'N/A';
+            rows.push([param, v, unit || '']);
+        }
+
+        // ── Header ──
+        rows.push(['Parameter', 'Value', 'Unit']);
+
+        // ── Hydrostatic Properties ──
+        addSection('Hydrostatic Properties');
+        const h = results.hydrostatics || {};
+        addRow('Draft', h.draft_m, 'm');
+        addRow('Volume of Displacement', h.volume_m3, 'm³');
+        addRow('Mass Displacement', h.displacement_tonnes, 'tonnes');
+        addRow('Waterplane Area', h.waterplane_area_m2, 'm²');
+        addRow('LBP', h.lbp_m, 'm');
+        addRow('Moulded Beam', h.beam_m, 'm');
+        addRow('TPC', h.tpc, 't/cm');
+        addRow('MCT', h.mct, 't·m/cm');
+
+        // ── Centres of Buoyancy ──
+        addSection('Centres of Buoyancy');
+        const c = results.centers || {};
+        addRow('LCB (from AP)', c.lcb_m, 'm');
+        addRow('LCF (from AP)', c.lcf_m, 'm');
+        addRow('KB', c.kb_m, 'm');
+
+        // ── Stability Parameters ──
+        addSection('Stability Parameters');
+        const s = results.stability || {};
+        addRow('KG (input)', s.kg_m, 'm');
+        addRow('BM (transverse)', s.bm_m, 'm');
+        addRow('BML (longitudinal)', s.bml_m, 'm');
+        addRow('KM', s.km_m, 'm');
+        addRow('GM (transverse)', s.gm_m, 'm');
+        addRow('GML (longitudinal)', s.gml_m, 'm');
+
+        // ── Form Coefficients ──
+        addSection('Form Coefficients');
+        addRow('Block Coefficient (Cb)', h.cb, '-');
+        addRow('Waterplane Coefficient (Cwp)', h.cwp, '-');
+        addRow('Midship Coefficient (Cm)', h.cm, '-');
+        addRow('Prismatic Coefficient (Cp)', h.cp, '-');
+
+        // ── GZ Curve Data ──
+        const gz = results.gz_curve || {};
+        if (gz.heel_angles_deg && gz.gz_m) {
+            addSection('GZ Righting Lever Curve');
+            rows.push(['Heel Angle (°)', 'KN (m)', 'GZ (m)']);
+            const kn_arr = gz.kn_m || [];
+            for (let i = 0; i < gz.heel_angles_deg.length; i++) {
+                rows.push([
+                    gz.heel_angles_deg[i],
+                    kn_arr[i] !== undefined ? kn_arr[i] : '',
+                    gz.gz_m[i]
+                ]);
+            }
+            if (gz.max_gz_m != null) {
+                rows.push([]);
+                addRow('Max GZ', gz.max_gz_m, 'm');
+                addRow('Max GZ Angle', gz.max_gz_angle_deg, '°');
+            }
+            if (gz.vanishing_angle_deg != null) {
+                addRow('Vanishing Angle', gz.vanishing_angle_deg, '°');
+            }
+        }
+
+        // ── KN Cross Curves ──
+        const kn = results.kn_curve || {};
+        if (kn.heel_angles_deg && kn.kn_m) {
+            addSection('KN Cross Curves');
+            rows.push(['Heel Angle (°)', 'KN (m)']);
+            for (let i = 0; i < kn.heel_angles_deg.length; i++) {
+                rows.push([kn.heel_angles_deg[i], kn.kn_m[i]]);
+            }
+        }
+
+        // ── Sectional Areas ──
+        const inp = results.input || {};
+        const sa = results.sectional_areas || [];
+        if (inp.stations && sa.length) {
+            addSection('Sectional Areas');
+            rows.push(['Station x (m)', 'Sectional Area (m²)']);
+            for (let i = 0; i < inp.stations.length; i++) {
+                rows.push([inp.stations[i], sa[i] !== undefined ? sa[i] : '']);
+            }
+        }
+
+        // ── Build CSV string ──
+        function escapeCSV(val) {
+            const str = String(val);
+            if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                return '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+        }
+
+        const csvContent = rows.map(function(row) {
+            return row.map(escapeCSV).join(',');
+        }).join('\n');
+
+        // ── Trigger download ──
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.setAttribute('href', url);
+        link.setAttribute('download', 'hydrostatic_results.csv');
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    });
+})();
+</script>
+{% endblock %}
